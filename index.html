@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>MARCUS - Gestione Prenotazioni Teatro</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar h2 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #34495e;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 15px;
+            font-weight: 600;
+            color:#222; /* scuro: leggibile su sfondo bianco dei modal */        
+        }
+
+        /* assicurati che le label all'interno dei modal siano ben visibili */
+        .modal-content .form-group label {
+            color: #222;
+        }
+
+        /* per i checkbox inline: garantiamo che il testo accanto sia visibile */
+        .modal-content label[style] {
+            color: #222 !important;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #5a6c7d;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #2c3e50;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .form-group input::placeholder {
+            color: #7f8c8d;
+            opacity: 1;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .btn-warning {
+            background: #f39c12;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-info {
+            background: #16a085;
+            color: white;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: #ecf0f1;
+            padding: 15px 20px;
+            border-bottom: 1px solid #bdc3c7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .event-info {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .event-info h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .event-info p {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        .top-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .top-controls .btn {
+            width: auto;
+            padding: 10px 15px;
+            font-size: 13px;
+            margin: 0;
+        }
+
+        /* Tabs */
+        .tabs {
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            padding: 0 20px;
+        }
+
+        .tab {
+            padding: 15px 25px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .tab:hover {
+            background: #f5f5f5;
+        }
+
+        .tab.active {
+            color: #3498db;
+            border-bottom-color: #3498db;
+        }
+
+        /* Counters */
+        .counters {
+            background: white;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .counter {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .counter-label {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+
+        .counter-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .counter.free .counter-value { color: #27ae60; }
+        .counter.paid .counter-value { color: #e74c3c; }
+        .counter.blocked .counter-value { color: #f39c12; }
+        .counter.gift .counter-value { color: #3498db; }
+
+        /* Seat Map Container */
+        .seat-map-container {
+            flex-grow: 1;
+            overflow: auto;
+            padding: 20px;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 400px;
+        }
+
+        .seat-map-container.fullscreen-mode {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 2000;
+            background: #f8f9fa;
+            padding: 60px 20px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #seatMap {
+            display: inline-block;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .row-label {
+            width: 30px;
+            font-weight: bold;
+            color: #7f8c8d;
+            font-size: 14px;
+            text-align: center;
+            margin-right: 10px;
+        }
+
+        .seat {
+            width: 32px;
+            height: 32px;
+            margin: 2px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .seat:hover:not(.empty) {
+            transform: scale(1.1);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .seat.free {
+            background: #27ae60;
+            color: white;
+        }
+
+        .seat.blocked {
+            background: #f39c12;
+            color: white;
+        }
+
+        .seat.paid {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .seat.omaggio {
+            background: #3498db;
+            color: white;
+        }
+
+        .seat.empty {
+            visibility: hidden;
+            cursor: default;
+        }
+
+        .seat.selected {
+            outline: 3px solid #2c3e50;
+            outline-offset: 2px;
+        }
+
+        .seat.hidden {
+            visibility: hidden;
+        }
+
+        .close-fullscreen {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            z-index: 2001;
+            font-size: 24px;
+            cursor: pointer;
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            border: none;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fullscreen-mode ~ .close-fullscreen {
+            display: flex;
+        }
+
+        /* Action Panel */
+        .action-panel {
+            background: white;
+            padding: 15px 20px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        /* Event List */
+        .event-list {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .event-item {
+            padding: 10px;
+            background: #34495e;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s ease;
+        }
+
+        .event-item:hover {
+            background: #4a5f7e;
+        }
+
+        .event-item.active {
+            background: #3498db;
+        }
+
+        .event-item-info {
+            flex: 1;
+        }
+
+        .event-item-title {
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+
+        .event-item-date {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        .delete-event {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            font-size: 24px;
+            color: #2c3e50;
+        }
+
+        .modal-footer {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 20px;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+        }
+
+        /* Search */
+        .search-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #34495e;
+        }
+
+        .search-results {
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .search-result {
+            padding: 8px;
+            background: #34495e;
+            margin-bottom: 5px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+
+        /* Registry Modal */
+        .registry-content {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .registry-person {
+            padding: 15px;
+            background: #f8f9fa;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+
+        .registry-person-name {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .registry-person-details {
+            font-size: 14px;
+            color: #7f8c8d;
+            line-height: 1.6;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                max-height: none;
+                position: relative;
+                z-index: 10;
+            }
+
+            .sidebar h2 {
+                font-size: 22px;
+            }
+
+            .form-group label {
+                font-size: 16px;
+            }
+
+            .form-group input,
+            .form-group select {
+                padding: 14px;
+                font-size: 16px;
+            }
+
+            .btn {
+                padding: 14px 20px;
+                font-size: 16px;
+            }
+
+            .main-content {
+                min-height: 60vh;
+            }
+
+            .top-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .top-controls {
+                width: 100%;
+            }
+
+            .top-controls .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .tabs {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .tab {
+                padding: 15px 20px;
+                font-size: 15px;
+                white-space: nowrap;
+            }
+
+            .counters {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .counter {
+                justify-content: space-between;
+                padding: 10px;
+                background: #f8f9fa;
+                border-radius: 5px;
+            }
+
+            .counter-label {
+                font-size: 15px;
+            }
+
+            .counter-value {
+                font-size: 20px;
+            }
+
+            .seat-map-container {
+                padding: 15px;
+            }
+
+            .seat {
+                width: 36px;
+                height: 36px;
+                font-size: 12px;
+                margin: 3px;
+            }
+
+            .action-panel {
+                padding: 10px;
+                gap: 8px;
+            }
+
+            .action-btn {
+                flex: 1;
+                min-width: 80px;
+                font-size: 13px;
+                padding: 12px 8px;
+            }
+
+            .legend {
+                gap: 15px;
+                font-size: 14px;
+            }
+
+            .modal-content {
+                padding: 20px;
+            }
+
+            .event-info h1 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h2>🎭 MARCUS</h2>
+            
+            <div class="form-group" style="margin-top: 15px;">
+                <label>Il tuo nome (per i file esportati)</label>
+                <input type="text" id="userNameInput" placeholder="Es. Mario Rossi">
+            </div>
+
+            <!-- Create Event Form -->
+            <form id="createEventForm">
+                <h3 style="margin-bottom: 15px;">Crea Nuovo Evento</h3>
+                <div class="form-group">
+                    <label>Titolo Evento</label>
+                    <input type="text" id="eventTitle" required minlength="3" placeholder="Es. Serata di Gala">
+                </div>
+                <div class="form-group">
+                    <label>Data</label>
+                    <input type="date" id="eventDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Modello Prezzo</label>
+                    <select id="eventPricingModel">
+                        <option value="tiered">Differenziato per Fila</option>
+                        <option value="flat">Prezzo Unico</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Ora</label>
+                    <input type="time" id="eventTime" required value="21:00">
+                </div>
+                <div class="form-group">
+                    <label>Luogo</label>
+                    <input type="text" id="eventLocation" required placeholder="Es. Teatro Comunale">
+                </div>
+                <div class="form-group">
+                    <label>Prezzo Base (€)</label>
+                    <input type="number" id="eventPrice" required min="0" step="0.01" value="25" placeholder="25.00">
+                </div>
+                <button type="submit" class="btn btn-primary">Crea Evento</button>
+            </form>
+
+            <!-- Event List -->
+            <h3 style="margin: 20px 0 10px;">Eventi</h3>
+            <div class="event-list" id="eventList"></div>
+
+            <!-- Search -->
+            <div class="search-section">
+                <h3 style="margin-bottom: 10px;">Ricerca Prenotazioni</h3>
+                <div class="form-group">
+                    <input type="text" id="searchInput" placeholder="Nome, cognome o telefono...">
+                </div>
+                <button onclick="searchBookings()" class="btn btn-info">Cerca</button>
+                <div class="search-results" id="searchResults"></div>
+            </div>
+
+            <!-- Advanced Controls -->
+            <div style="margin-top: 20px;">
+                <button onclick="exportData()" class="btn btn-success">Esporta Dati</button>
+                <button onclick="importData()" class="btn btn-warning">Importa Dati</button>
+                <input type="file" id="importFile" accept=".json" style="display: none;">
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="event-info">
+                    <h1 id="currentEventTitle">Seleziona un evento</h1>
+                    <p id="currentEventDetails">Crea o seleziona un evento dalla sidebar</p>
+                </div>
+                <div class="top-controls">
+                    <button onclick="toggleMapFullscreen()" class="btn btn-info">🖥️ Schermo Intero</button>
+                    <button onclick="openRegistry()" class="btn btn-info">📋 Registro</button>
+                    <button onclick="exportMapPDF()" class="btn btn-info">🗺️ Mappa PDF</button>
+                    <button onclick="printTickets()" class="btn btn-success">🎫 Stampa Biglietti</button>
+                </div>
+            </div>
+
+            <!-- Area Tabs -->
+            <div class="tabs" id="areaTabs">
+                <div class="tab active" onclick="switchArea('platea', this)">Platea</div>
+                <div class="tab" onclick="switchArea('galleria', this)">Galleria</div>
+                <div class="tab" onclick="toggleExtraSeats()" id="extraTab">+ Sedie</div>
+            </div>
+
+            <!-- Counters -->
+            <div class="counters" id="counters">
+                <div class="counter free">
+                    <span class="counter-label">Liberi:</span>
+                    <span class="counter-value" id="freeCount">0</span>
+                </div>
+                <div class="counter paid">
+                    <span class="counter-label">Pagati:</span>
+                    <span class="counter-value" id="paidCount">0</span>
+                </div>
+                <div class="counter blocked">
+                    <span class="counter-label">Bloccati:</span>
+                    <span class="counter-value" id="blockedCount">0</span>
+                </div>
+                <div class="counter gift">
+                    <span class="counter-label">Omaggio:</span>
+                    <span class="counter-value" id="giftCount">0</span>
+                </div>
+                <div class="counter">
+                    <span class="counter-label">Incasso:</span>
+                    <span class="counter-value" id="totalRevenue">€0</span>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div style="padding: 20px 20px 0;">
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #27ae60;"></div>
+                        <span>Libero</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f39c12;"></div>
+                        <span>Bloccato</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e74c3c;"></div>
+                        <span>Pagato</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #3498db;"></div>
+                        <span>Omaggio</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seat Map -->
+            <div class="seat-map-container" id="seatMapContainer">
+                <div id="seatMap"></div>
+            </div>
+            <button class="close-fullscreen" onclick="toggleMapFullscreen()">×</button>
+
+            <!-- Action Panel -->
+            <div class="action-panel">
+                <button class="action-btn btn-success" onclick="applyAction('free')">Libera</button>
+                <button class="action-btn btn-warning" onclick="applyAction('blocked')">Blocca</button>
+                <button class="action-btn btn-danger" onclick="applyAction('paid')">Pagato</button>
+                <button class="action-btn btn-info" onclick="applyAction('omaggio')">Omaggio</button>
+                <button class="action-btn" onclick="viewDetails()">Dettagli</button>
+                <button class="action-btn" onclick="clearSelection()">Deseleziona</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div class="modal" id="bookingModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Dati Prenotazione</h3>
+            </div>
+            <form id="bookingForm">
+                <div class="form-group">
+                    <label>Nome</label>
+                    <input type="text" id="bookingNome" required placeholder="Inserisci nome...">
+                </div>
+                <div class="form-group">
+                    <label>Cognome</label>
+                    <input type="text" id="bookingCognome" required placeholder="Inserisci cognome...">
+                </div>
+                <div class="form-group">
+                    <label>Telefono</label>
+                    <input type="tel" id="bookingTelefono" required placeholder="Inserisci numero di telefono...">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" onclick="closeBookingModal()">Annulla</button>
+                    <button type="submit" class="btn btn-primary">Conferma</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Details Modal -->
+    <div class="modal" id="detailsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Dettagli Posto</h3>
+            </div>
+            <div id="detailsContent"></div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeDetailsModal()">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Registry Modal -->
+    <div class="modal" id="registryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Registro Prenotazioni</h3>
+            </div>
+            <div class="registry-content" id="registryContent"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="printRegistryPDF()">📄 Esporta PDF</button>
+                <button class="btn btn-primary" onclick="closeRegistry()">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ticket Modal -->
+    <div class="modal" id="ticketModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Impostazioni di Stampa Biglietti</h3>
+            </div>
+            <div class="form-group">
+                <label>Larghezza (cm)</label>
+                <input type="number" id="ticketWidth" value="8" step="0.1" min="3" max="21" placeholder="8">
+            </div>
+            <div class="form-group">
+                <label>Altezza (cm)</label>
+                <input type="number" id="ticketHeight" value="5" step="0.1" min="3" max="29" placeholder="5">
+            </div>
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="printNameOnTicket" checked style="width: auto;">
+                    Stampa nome cliente sul biglietto
+                </label>
+            </div>
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="ticketColor" checked style="width: auto;">
+                    Stampa a colori (se non spuntato, sarà B/N)
+                </label>
+            </div>
+            <div class="form-group">
+                <label>Aggiungi Logo/Immagine (opzionale)</label>
+                <input type="file" id="ticketImage" accept="image/*">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="document.getElementById('ticketModal').classList.remove('active')">Annulla</button>
+                <button type="button" class="btn btn-primary" onclick="generateCustomTickets()">Stampa</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Base Layouts
+        const baseLayouts = {
+            "platea": {
+                "A": ["X","X","W","10","9","8","7","6","W","X","W","5","4","3","2","1","W","X","X"],
+                "B": ["X","W","12","11","10","9","8","7","W","X","W","6","5","4","3","2","1","W","X"],
+                "C": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "D": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "E": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "F": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "G": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "H": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "I": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "L": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "CORRIDOIO": ["X","X","X","X","X","X","X","X","X","X","X","X","X","X"],
+                "M": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "N": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "O": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "P": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "Q": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "R": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "S": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "T": ["W","14","13","12","11","10","9","8","W","X","W","7","6","5","4","3","2","1","W"],
+                "U": ["X","10","9","8","X","X","7","6","X", "X","5","4","X","3","2","1","X"]
+            },
+            "galleria": {
+                "A": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "B": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "C": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "D": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "E": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "F": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "G": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "H": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "I": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "L": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "M": ["2","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","X","1"],
+                "N": ["X","14","13","12","11","10","9","8","X","7","6","5","4","3","2","1"],
+                "O": ["X","14","13","12","11","10","9","8","X","7","6","5","4","3","2","1"],
+                "P": ["X","10","9","8","X","7","6","X","X","X", "X","5","4","X","3","2","1","X"]
+            }
+        };
+
+        const defaultPricingTiers = {
+            "platea": {
+                "A": 1.2, "B": 1.15, "C": 1.1, "D": 1.1, "E": 1.05,
+                "F": 1.0, "G": 1.0, "H": 1.0, "I": 0.95, "L": 0.95,
+                "M": 0.9, "N": 0.9, "O": 0.85, "P": 0.85, "Q": 0.8,
+                "R": 0.8, "S": 0.75, "T": 0.75, "U": 0.7
+            },
+            "galleria": {
+                "A": 0.6, "B": 0.6, "C": 0.6, "D": 0.6, "E": 0.65,
+                "F": 0.65, "G": 0.7, "H": 0.7, "I": 0.75, "L": 0.75,
+                "M": 0.8, "N": 0.85, "O": 0.85, "P": 0.9
+            }
+        };
+
+        let events = [];
+        let currentEventId = null;
+        let currentArea = 'platea';
+        let selected = [];
+        let extraVisible = false;
+        let actionStack = [];
+        let pendingAction = null;
+        let userName = localStorage.getItem('marcusUserName') || 'Utente';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadEvents();
+            setupEventListeners();
+            setInterval(saveBackup, 300000);
+        });
+
+        function setupEventListeners() {
+            document.getElementById('createEventForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                createEvent();
+            });
+
+            document.getElementById('bookingForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                confirmBooking();
+            });
+
+            document.getElementById('importFile').addEventListener('change', handleImport);
+
+            const userNameInput = document.getElementById('userNameInput');
+            userNameInput.value = userName;
+            userNameInput.addEventListener('change', (e) => {
+                userName = e.target.value.trim();
+                if (userName) {
+                    localStorage.setItem('marcusUserName', userName);
+                }
+            });
+        }
+
+        function loadEvents() {
+            const stored = localStorage.getItem('marcusEvents');
+            if (stored) {
+                try {
+                    events = JSON.parse(stored);
+                } catch (e) {
+                    console.error('Errore caricamento eventi:', e);
+                    events = [];
+                }
+            }
+            renderEventList();
+        }
+
+        function saveEvents() {
+            try {
+                localStorage.setItem('marcusEvents', JSON.stringify(events));
+                saveBackup();
+            } catch (err) {
+                console.error('Errore salvataggio:', err);
+                alert('Errore nel salvataggio dei dati. Spazio insufficiente?');
+            }
+        }
+
+        function saveBackup() {
+            try {
+                const backupKey = 'marcusBackup_' + Date.now();
+                localStorage.setItem(backupKey, JSON.stringify(events));
+                
+                const allKeys = Object.keys(localStorage);
+                const backupKeys = allKeys.filter(k => k.startsWith('marcusBackup_')).sort();
+                
+                while (backupKeys.length > 5) {
+                    localStorage.removeItem(backupKeys.shift());
+                }
+            } catch (e) {
+                console.error('Errore backup:', e);
+            }
+        }
+
+        function createCheckpoint() {
+            actionStack.push(JSON.parse(JSON.stringify(events)));
+            if (actionStack.length > 10) {
+                actionStack.shift();
+            }
+        }
+
+        function initMap() {
+            const maps = {};
+            
+            for (const area in baseLayouts) {
+                maps[area] = {};
+                for (const row in baseLayouts[area]) {
+                    maps[area][row] = baseLayouts[area][row].map((token, index) => {
+                        if (token === 'X') {
+                            return { state: 'empty' };
+                        } else if (token === 'W') {
+                            return {
+                                id: 'sedia',
+                                state: 'free',
+                                booking: null,
+                                extra: true,
+                                originalToken: 'W'
+                            };
+                        } else {
+                            return {
+                                id: token,
+                                state: 'free',
+                                booking: null,
+                                extra: false,
+                                originalToken: token
+                            };
+                        }
+                    });
+                }
+            }
+            
+            return maps;
+        }
+
+        function createEvent() {
+            const title = document.getElementById('eventTitle').value.trim();
+            const date = document.getElementById('eventDate').value;
+            const time = document.getElementById('eventTime').value;
+            const location = document.getElementById('eventLocation').value.trim();
+            const price = parseFloat(document.getElementById('eventPrice').value);
+            const pricingModel = document.getElementById('eventPricingModel').value;
+
+            if (title.length < 3) {
+                alert('Il titolo deve avere almeno 3 caratteri');
+                return;
+            }
+
+            if (new Date(date) < new Date().setHours(0,0,0,0)) {
+                if (!confirm('La data è nel passato. Vuoi continuare?')) {
+                    return;
+                }
+            }
+
+            createCheckpoint();
+
+            const newEvent = {
+                id: 'e' + Date.now(),
+                title,
+                date,
+                time,
+                location,
+                price,
+                pricingModel,
+                created: Date.now(),
+                lastModified: Date.now(),
+                pricingTiers: JSON.parse(JSON.stringify(defaultPricingTiers)),
+                maps: initMap()
+            };
+
+            events.push(newEvent);
+            currentEventId = newEvent.id;
+            saveEvents();
+            renderEventList();
+            renderCurrent();
+            
+            document.getElementById('createEventForm').reset();
+            alert('Evento creato con successo!');
+        }
+
+        function deleteEvent(id) {
+            if (!confirm('Vuoi davvero eliminare questo evento? Questa azione non può essere annullata.')) return;
+            
+            createCheckpoint();
+            events = events.filter(e => e.id !== id);
+            if (currentEventId === id) {
+                currentEventId = null;
+                renderCurrent();
+            }
+            saveEvents();
+            renderEventList();
+        }
+
+        function renderEventList() {
+            const container = document.getElementById('eventList');
+            container.innerHTML = '';
+
+            if (events.length === 0) {
+                container.innerHTML = '<div style="padding: 10px; text-align: center; opacity: 0.7;">Nessun evento</div>';
+                return;
+            }
+
+            const sorted = [...events].sort((a, b) => {
+                return new Date(a.date + ' ' + a.time) - new Date(b.date + ' ' + b.time);
+            });
+
+            sorted.forEach(event => {
+                const item = document.createElement('div');
+                item.className = 'event-item';
+                if (event.id === currentEventId) {
+                    item.className += ' active';
+                }
+
+                item.innerHTML = `
+                    <div class="event-item-info" onclick="selectEvent('${event.id}')">
+                        <div class="event-item-title">${event.title}</div>
+                        <div class="event-item-date">${formatDate(event.date)} - ${event.time}</div>
+                    </div>
+                    <button class="delete-event" onclick="event.stopPropagation(); deleteEvent('${event.id}')">🗑️</button>
+                `;
+
+                container.appendChild(item);
+            });
+        }
+
+        function selectEvent(id) {
+            currentEventId = id;
+            selected = [];
+            renderEventList();
+            renderCurrent();
+        }
+
+        function renderCurrent() {
+            const event = events.find(e => e.id === currentEventId);
+            
+            if (!event) {
+                document.getElementById('currentEventTitle').textContent = 'Seleziona un evento';
+                document.getElementById('currentEventDetails').textContent = 'Crea o seleziona un evento dalla sidebar';
+                document.getElementById('seatMap').innerHTML = '';
+                updateCounters();
+                return;
+            }
+
+            document.getElementById('currentEventTitle').textContent = event.title;
+            document.getElementById('currentEventDetails').textContent = 
+                `${formatDate(event.date)} ${event.time} - ${event.location} - €${event.price}`;
+            
+            drawMap();
+            updateCounters();
+        }
+
+        function drawMap() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) return;
+
+            const container = document.getElementById('seatMap');
+            container.innerHTML = '';
+
+            const map = event.maps[currentArea];
+            
+            for (const rowLabel in map) {
+                if (rowLabel === 'CORRIDOIO') {
+                    const spacer = document.createElement('div');
+                    spacer.style.height = '20px';
+                    container.appendChild(spacer);
+                    continue;
+                }
+
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'row';
+
+                const label = document.createElement('div');
+                label.className = 'row-label';
+                label.textContent = rowLabel;
+                rowDiv.appendChild(label);
+
+                map[rowLabel].forEach((seat, index) => {
+                    const seatDiv = document.createElement('div');
+                    seatDiv.className = 'seat';
+
+                    if (seat.state === 'empty') {
+                        seatDiv.className += ' empty';
+                    } else {
+                        seatDiv.className += ' ' + seat.state;
+                        seatDiv.textContent = seat.id;
+                        
+                        if (seat.extra && !extraVisible && seat.state === 'free') {
+                            seatDiv.className += ' hidden';
+                        }
+
+                        const seatKey = `${rowLabel}-${index}`;
+                        if (selected.includes(seatKey)) {
+                            seatDiv.className += ' selected';
+                        }
+
+                        const price = getSeatPrice(event, currentArea, rowLabel);
+                        seatDiv.title = `€${price.toFixed(2)}`;
+
+                        seatDiv.onclick = () => toggleSeat(seatKey);
+                    }
+
+                    rowDiv.appendChild(seatDiv);
+                });
+
+                container.appendChild(rowDiv);
+            }
+        }
+
+        function getSeatPrice(event, area, row) {
+            const basePrice = event.price || 0;
+            if (event.pricingModel === 'flat') {
+                return basePrice;
+            }
+            const multiplier = event.pricingTiers[area][row] || 1;
+            return basePrice * multiplier;
+        }
+
+        function toggleSeat(seatKey) {
+            const index = selected.indexOf(seatKey);
+            if (index > -1) {
+                selected.splice(index, 1);
+            } else {
+                selected.push(seatKey);
+            }
+            drawMap();
+        }
+
+        function clearSelection() {
+            selected = [];
+            drawMap();
+        }
+
+        function switchArea(area, clickedTab) {
+            currentArea = area;
+            selected = [];
+
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            if (clickedTab) {
+                clickedTab.classList.add('active');
+            }
+
+            drawMap();
+        }
+
+        function toggleExtraSeats() {
+            if (currentArea !== 'platea') {
+                alert('Le sedie extra sono disponibili solo in platea');
+                return;
+            }
+            extraVisible = !extraVisible;
+            document.getElementById('extraTab').textContent = extraVisible ? '- Sedie' : '+ Sedie';
+            drawMap();
+        }
+
+        function updateCounters() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                document.getElementById('freeCount').textContent = '0';
+                document.getElementById('paidCount').textContent = '0';
+                document.getElementById('blockedCount').textContent = '0';
+                document.getElementById('giftCount').textContent = '0';
+                document.getElementById('totalRevenue').textContent = '€0';
+                return;
+            }
+
+            let counts = { free: 0, paid: 0, blocked: 0, omaggio: 0 };
+            let revenue = 0;
+
+            for (const area in event.maps) {
+                for (const row in event.maps[area]) {
+                    event.maps[area][row].forEach(seat => {
+                        if (seat.state && seat.state !== 'empty') {
+                            counts[seat.state]++;
+                            if (seat.state === 'paid') {
+                                revenue += getSeatPrice(event, area, row);
+                            }
+                        }
+                    });
+                }
+            }
+
+            document.getElementById('freeCount').textContent = counts.free;
+            document.getElementById('paidCount').textContent = counts.paid;
+            document.getElementById('blockedCount').textContent = counts.blocked;
+            document.getElementById('giftCount').textContent = counts.omaggio;
+            document.getElementById('totalRevenue').textContent = `€${revenue.toFixed(2)}`;
+        }
+
+        function applyAction(action) {
+            if (selected.length === 0) {
+                alert('Seleziona almeno un posto');
+                return;
+            }
+
+            if (action === 'free') {
+                createCheckpoint();
+                freeSeats();
+            } else {
+                pendingAction = action;
+                openBookingModal();
+            }
+        }
+
+        function freeSeats() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) return;
+
+            selected.forEach(seatKey => {
+                const [row, index] = seatKey.split('-');
+                const seat = event.maps[currentArea][row][parseInt(index)];
+                if (seat && seat.state !== 'empty') {
+                    seat.state = 'free';
+                    seat.booking = null;
+                    seat.lastModified = Date.now();
+                }
+            });
+
+            event.lastModified = Date.now();
+            selected = [];
+            saveEvents();
+            drawMap();
+            updateCounters();
+        }
+
+        function openBookingModal() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) return;
+
+            let booking = null;
+            for (const seatKey of selected) {
+                const [row, index] = seatKey.split('-');
+                const seat = event.maps[currentArea][row][parseInt(index)];
+                if (seat && seat.booking) {
+                    booking = seat.booking;
+                    break;
+                }
+            }
+
+            if (booking) {
+                document.getElementById('bookingNome').value = booking.nome || '';
+                document.getElementById('bookingCognome').value = booking.cognome || '';
+                document.getElementById('bookingTelefono').value = booking.telefono || '';
+            } else {
+                document.getElementById('bookingForm').reset();
+            }
+
+            document.getElementById('bookingModal').classList.add('active');
+        }
+
+        function closeBookingModal() {
+            document.getElementById('bookingModal').classList.remove('active');
+            pendingAction = null;
+        }
+
+        function confirmBooking() {
+            const nome = document.getElementById('bookingNome').value.trim();
+            const cognome = document.getElementById('bookingCognome').value.trim();
+            const telefono = document.getElementById('bookingTelefono').value.trim();
+
+            if (!nome || !cognome || !telefono) {
+                alert('Compila tutti i campi');
+                return;
+            }
+
+            createCheckpoint();
+
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) return;
+
+            const booking = {
+                nome,
+                cognome,
+                telefono,
+                bookedAt: Date.now()
+            };
+
+            if (pendingAction === 'blocked') {
+                booking.blockedAt = Date.now();
+            }
+
+            selected.forEach(seatKey => {
+                const [row, index] = seatKey.split('-');
+                const seat = event.maps[currentArea][row][parseInt(index)];
+                if (seat && seat.state !== 'empty') {
+                    seat.state = pendingAction;
+                    seat.booking = { ...booking };
+                    seat.lastModified = Date.now();
+                }
+            });
+
+            event.lastModified = Date.now();
+            selected = [];
+            saveEvents();
+            drawMap();
+            updateCounters();
+            closeBookingModal();
+        }
+
+        function viewDetails() {
+            if (selected.length !== 1) {
+                alert('Seleziona un singolo posto per vedere i dettagli');
+                return;
+            }
+
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) return;
+
+            const [row, index] = selected[0].split('-');
+            const seat = event.maps[currentArea][row][parseInt(index)];
+
+            if (!seat || seat.state === 'empty' || seat.state === 'free') {
+                alert('Nessuna prenotazione per questo posto');
+                return;
+            }
+
+            const details = `
+                <strong>Evento:</strong> ${event.title}<br>
+                <strong>Data:</strong> ${formatDate(event.date)} ${event.time}<br>
+                <strong>Area:</strong> ${currentArea.toUpperCase()}<br>
+                <strong>Fila:</strong> ${row}<br>
+                <strong>Posto:</strong> ${seat.id}<br>
+                <strong>Stato:</strong> ${seat.state.toUpperCase()}<br>
+                <strong>Prezzo:</strong> €${getSeatPrice(event, currentArea, row).toFixed(2)}<br>
+                <br>
+                <strong>Cliente:</strong><br>
+                ${seat.booking.nome} ${seat.booking.cognome}<br>
+                <strong>Telefono:</strong> ${seat.booking.telefono}<br>
+                <strong>Prenotato il:</strong> ${new Date(seat.booking.bookedAt).toLocaleString('it-IT')}
+            `;
+
+            document.getElementById('detailsContent').innerHTML = details;
+            document.getElementById('detailsModal').classList.add('active');
+        }
+
+        function closeDetailsModal() {
+            document.getElementById('detailsModal').classList.remove('active');
+        }
+
+        function searchBookings() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (!query) {
+                alert('Inserisci un termine di ricerca');
+                return;
+            }
+
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona prima un evento');
+                return;
+            }
+
+            const resultsByPerson = {};
+            selected = [];
+
+            for (const area in event.maps) {
+                for (const row in event.maps[area]) {
+                    event.maps[area][row].forEach((seat, index) => {
+                        if (seat.booking) {
+                            const booking = seat.booking;
+                            const fullName = `${booking.nome} ${booking.cognome}`.toLowerCase();
+                            
+                            if (booking.nome.toLowerCase().includes(query) ||
+                                booking.cognome.toLowerCase().includes(query) ||
+                                fullName.includes(query) ||
+                                booking.telefono.includes(query)) {
+                                
+                                const personKey = `${booking.cognome}-${booking.nome}-${booking.telefono}`;
+                                if (!resultsByPerson[personKey]) {
+                                    resultsByPerson[personKey] = {
+                                        nome: booking.nome,
+                                        cognome: booking.cognome,
+                                        telefono: booking.telefono,
+                                        seats: [],
+                                        totals: { paid: 0, blocked: 0, omaggio: 0 },
+                                        revenue: 0,
+                                        due: 0
+                                    };
+                                }
+                                
+                                const seatPrice = getSeatPrice(event, area, row);
+                                resultsByPerson[personKey].seats.push({
+                                    area, row, seat, price: seatPrice
+                                });
+                                resultsByPerson[personKey].totals[seat.state]++;
+                                
+                                if(seat.state === 'paid') {
+                                    resultsByPerson[personKey].revenue += seatPrice;
+                                }
+                                if(seat.state === 'blocked') {
+                                    resultsByPerson[personKey].due += seatPrice;
+                                }
+
+                                if (area === currentArea) {
+                                    selected.push(`${row}-${index}`);
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            const resultsDiv = document.getElementById('searchResults');
+            resultsDiv.innerHTML = '';
+
+            if (Object.keys(resultsByPerson).length === 0) {
+                resultsDiv.innerHTML = '<div class="search-result">Nessun risultato trovato</div>';
+            } else {
+                for (const key in resultsByPerson) {
+                    const person = resultsByPerson[key];
+                    const resultHTML = `
+                        <div class="search-result" style="margin-bottom: 10px; padding: 10px; background: #4a5f7e;">
+                            <strong>${person.cognome} ${person.nome}</strong> (${person.telefono})<br>
+                            ---<br>
+                            Pagati: <strong>${person.totals.paid}</strong> | Bloccati: <strong>${person.totals.blocked}</strong> | Omaggio: <strong>${person.totals.omaggio}</strong><br>
+                            Incassato: <strong>€${person.revenue.toFixed(2)}</strong><br>
+                            Da saldare: <strong style="color: #f39c12;">€${person.due.toFixed(2)}</strong><br>
+                            Posti: ${person.seats.map(s => `${s.area.slice(0,1).toUpperCase()}${s.row}${s.seat.id}`).join(', ')}
+                        </div>
+                    `;
+                    resultsDiv.innerHTML += resultHTML;
+                }
+            }
+
+            drawMap();
+        }
+
+        function openRegistry() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona un evento');
+                return;
+            }
+
+            const bookingsByName = {};
+            for (const area in event.maps) {
+                for (const row in event.maps[area]) {
+                    event.maps[area][row].forEach((seat) => {
+                        if (seat.booking) {
+                            const cognome = seat.booking.cognome.toUpperCase();
+                            const nome = seat.booking.nome.toUpperCase();
+                            const key = `${cognome}, ${nome}`;
+                            
+                            if (!bookingsByName[key]) {
+                                bookingsByName[key] = {
+                                    nome: nome,
+                                    cognome: cognome,
+                                    telefono: seat.booking.telefono,
+                                    posti: [],
+                                    totals: { paid: 0, blocked: 0, omaggio: 0 },
+                                    revenue: 0,
+                                    due: 0
+                                };
+                            }
+                            const price = getSeatPrice(event, area, row);
+                            bookingsByName[key].posti.push({
+                                desc: `${area.toUpperCase()} ${row}${seat.id}`,
+                                stato: seat.state,
+                                price: price
+                            });
+                            bookingsByName[key].totals[seat.state]++;
+                            if(seat.state === 'paid') bookingsByName[key].revenue += price;
+                            if(seat.state === 'blocked') bookingsByName[key].due += price;
+                        }
+                    });
+                }
+            }
+
+            const sortedBookings = Object.values(bookingsByName).sort((a, b) => {
+                if (a.cognome < b.cognome) return -1;
+                if (a.cognome > b.cognome) return 1;
+                if (a.nome < b.nome) return -1;
+                if (a.nome > b.nome) return 1;
+                return 0;
+            });
+
+            const registryContent = document.getElementById('registryContent');
+            registryContent.innerHTML = '';
+
+            if (sortedBookings.length === 0) {
+                registryContent.innerHTML = '<p style="text-align: center; color: #7f8c8d;">Nessuna prenotazione presente</p>';
+            } else {
+                sortedBookings.forEach(b => {
+                    const personDiv = document.createElement('div');
+                    personDiv.className = 'registry-person';
+                    personDiv.innerHTML = `
+                        <div class="registry-person-name">${b.cognome}, ${b.nome}</div>
+                        <div class="registry-person-details">
+                            <strong>Telefono:</strong> ${b.telefono}<br>
+                            <strong>Posti:</strong> ${b.posti.map(p => `${p.desc} (${p.stato})`).join(', ')}<br>
+                            <strong>Totali:</strong> Pagati: ${b.totals.paid}, Bloccati: ${b.totals.blocked}, Omaggio: ${b.totals.omaggio}<br>
+                            <strong>Incassato:</strong> €${b.revenue.toFixed(2)} | <strong>Da saldare:</strong> €${b.due.toFixed(2)}
+                        </div>
+                    `;
+                    registryContent.appendChild(personDiv);
+                });
+            }
+
+            document.getElementById('registryModal').classList.add('active');
+        }
+
+        function closeRegistry() {
+            document.getElementById('registryModal').classList.remove('active');
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify({
+                version: '2.0',
+                exported: new Date().toISOString(),
+                exportedBy: userName,
+                events: events
+            }, null, 2);
+            
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const dateStr = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+            a.download = `marcus_export_${dateStr}.json`;
+            a.href = url;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function importData() {
+            document.getElementById('importFile').click();
+        }
+
+        function handleImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const imported = JSON.parse(reader.result);
+                    if (!imported.events || !Array.isArray(imported.events)) {
+                        alert('File non valido: manca campo "events".');
+                        return;
+                    }
+
+                    // Merge imported events with existing ones.
+                    // Se un evento ha lo stesso id lo rinominiamo per evitare sovrascritture non volute.
+                    const existingIds = new Set(events.map(ev => ev.id));
+                    const nowPrefix = 'imp' + Date.now();
+
+                    imported.events.forEach(ev => {
+                        let newEvent = JSON.parse(JSON.stringify(ev));
+                        if (!newEvent.id || existingIds.has(newEvent.id)) {
+                            newEvent.id = `${nowPrefix}_${newEvent.id || Math.floor(Math.random()*1e9)}`;
+                        }
+                        // Ensure maps exist
+                        if (!newEvent.maps) {
+                            newEvent.maps = initMap();
+                        }
+                        // ensure pricingTiers
+                        if (!newEvent.pricingTiers) {
+                            newEvent.pricingTiers = JSON.parse(JSON.stringify(defaultPricingTiers));
+                        }
+                        events.push(newEvent);
+                    });
+
+                    saveEvents();
+                    renderEventList();
+                    alert(`Importati ${imported.events.length} eventi (merge completato).`);
+                } catch (err) {
+                    console.error(err);
+                    alert('Errore durante l\'importazione: file JSON non valido.');
+                } finally {
+                    // reset file input
+                    e.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function formatDate(isoDate) {
+            if (!isoDate) return '';
+            const d = new Date(isoDate);
+            if (isNaN(d.getTime())) return isoDate;
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+            return `${day}/${month}/${year}`;
+        }
+
+        function toggleMapFullscreen() {
+            const container = document.getElementById('seatMapContainer');
+            container.classList.toggle('fullscreen-mode');
+            // show/hide close button is handled by CSS sibling selector, but ensure body overflow
+            if (container.classList.contains('fullscreen-mode')) {
+                document.body.style.overflow = 'hidden';
+            } else {
+                document.body.style.overflow = '';
+            }
+        }
+
+        async function printRegistryPDF() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona un evento prima di esportare il registro.');
+                return;
+            }
+
+            const registryContent = document.getElementById('registryContent');
+            if (!registryContent || registryContent.innerHTML.trim() === '') {
+                alert('Registro vuoto, niente da esportare.');
+                return;
+            }
+
+            try {
+                // render a canvas ad alta risoluzione
+                const canvas = await html2canvas(registryContent, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/png');
+
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+
+                // convert px to mm (approx 96 dpi)
+                const pxToMm = px => px * 25.4 / 96;
+                const imgWidthMm = pxToMm(canvas.width);
+                const imgHeightMm = pxToMm(canvas.height);
+
+                // if image fits in one page, center it; otherwise tile (scale to page width)
+                const scale = Math.min(pageWidth / imgWidthMm, 1);
+                const drawW = imgWidthMm * scale;
+                const drawH = imgHeightMm * scale;
+
+                if (drawH <= pageHeight) {
+                    const x = (pageWidth - drawW) / 2;
+                    const y = 10;
+                    pdf.addImage(imgData, 'PNG', x, y, drawW, drawH);
+                } else {
+                    // need to split vertically into pages
+                    // create temporary canvas slices
+                    const sliceHeightPx = Math.floor(pageHeight * 96 / 25.4 / scale); // px slice corresponding to one pdf page height
+                    let yPx = 0;
+                    let page = 0;
+                    while (yPx < canvas.height) {
+                        const slice = document.createElement('canvas');
+                        slice.width = canvas.width;
+                        slice.height = Math.min(sliceHeightPx, canvas.height - yPx);
+                        const ctx = slice.getContext('2d');
+                        ctx.drawImage(canvas, 0, yPx, canvas.width, slice.height, 0, 0, slice.width, slice.height);
+                        const sliceData = slice.toDataURL('image/png');
+                        if (page > 0) pdf.addPage();
+                        const sliceMmH = pxToMm(slice.height) * scale;
+                        const x = (pageWidth - (pxToMm(slice.width) * scale)) / 2;
+                        pdf.addImage(sliceData, 'PNG', x, 10, pxToMm(slice.width) * scale, sliceMmH);
+                        yPx += slice.height;
+                        page++;
+                    }
+                }
+
+                const safeTitle = (event.title || 'registro').replace(/[^\w\-]+/g, '_').slice(0,40);
+                const dateStr = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+                pdf.save(`${safeTitle}_registro_${dateStr}.pdf`);
+            } catch (err) {
+                console.error('Errore esportazione registro PDF:', err);
+                alert('Si è verificato un errore durante la generazione del PDF del registro.');
+            }
+        }
+
+
+        async function exportMapPDF() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona un evento prima di esportare la mappa.');
+                return;
+            }
+
+            const container = document.getElementById('seatMap');
+            if (!container) {
+                alert('Nessuna mappa da esportare.');
+                return;
+            }
+
+            try {
+                // Temporaneamente aumentiamo la scala per miglior qualità
+                const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/png');
+
+                const { jsPDF } = window.jspdf;
+                // A4 orientation portrait
+                const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+                // Convert canvas px to mm with 96 dpi approximation: mm = px * 25.4 / 96
+                const pxToMm = (px) => px * 25.4 / 96;
+                const imgWidthMm = pxToMm(canvas.width);
+                const imgHeightMm = pxToMm(canvas.height);
+
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+
+                // Fit the image into the PDF page while keeping aspect ratio
+                const ratio = Math.min(pageWidth / imgWidthMm, pageHeight / imgHeightMm, 1);
+                const drawW = imgWidthMm * ratio;
+                const drawH = imgHeightMm * ratio;
+                const x = (pageWidth - drawW) / 2;
+                const y = (pageHeight - drawH) / 2;
+
+                pdf.addImage(imgData, 'PNG', x, y, drawW, drawH);
+                const safeTitle = (event.title || 'evento').replace(/[^\w\-]+/g, '_').slice(0,40);
+                pdf.save(`${safeTitle}_mappa_${event.date || ''}.pdf`);
+            } catch (err) {
+                console.error('Errore esportazione mappa PDF:', err);
+                alert('Errore durante la generazione del PDF della mappa.');
+            }
+        }
+
+        function printTickets() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona un evento prima di stampare i biglietti.');
+                return;
+            }
+            // apri modal impostazioni biglietti
+            document.getElementById('ticketModal').classList.add('active');
+        }
+
+        async function generateCustomTickets() {
+            const event = events.find(e => e.id === currentEventId);
+            if (!event) {
+                alert('Seleziona un evento prima di stampare i biglietti.');
+                return;
+            }
+
+            // Impostazioni dall'interfaccia
+            const widthCm = parseFloat(document.getElementById('ticketWidth').value) || 8;
+            const heightCm = parseFloat(document.getElementById('ticketHeight').value) || 5;
+            const printName = document.getElementById('printNameOnTicket').checked;
+            const ticketColor = document.getElementById('ticketColor').checked;
+            const imgFile = document.getElementById('ticketImage').files[0] || null;
+
+            // raccogli i biglietti: selezioni se presenti, altrimenti tutte le prenotazioni
+            let tickets = [];
+            if (selected && selected.length > 0) {
+                selected.forEach(seatKey => {
+                    const [row, index] = seatKey.split('-');
+                    const seat = event.maps[currentArea][row][parseInt(index)];
+                    if (seat && seat.booking) {
+                        tickets.push({ area: currentArea, row, seat, booking: seat.booking });
+                    }
+                });
+            }
+            if (tickets.length === 0) {
+                for (const area in event.maps) {
+                    for (const row in event.maps[area]) {
+                        event.maps[area][row].forEach((s) => {
+                            if (s.booking) tickets.push({ area, row, seat: s, booking: s.booking });
+                        });
+                    }
+                }
+            }
+
+            if (tickets.length === 0) {
+                alert('Nessun biglietto da stampare (seleziona prima o ci sono prenotazioni).');
+                return;
+            }
+
+            // carica logo (se presente)
+            let logoDataUrl = null;
+            if (imgFile) {
+                try {
+                    logoDataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(imgFile);
+                    });
+                } catch (err) {
+                    console.warn('Logo non caricato:', err);
+                }
+            }
+
+            // container temporaneo dove creare i biglietti (non visibile)
+            const off = document.createElement('div');
+            off.style.position = 'fixed';
+            off.style.left = '-9999px';
+            off.style.top = '-9999px';
+            document.body.appendChild(off);
+
+            const dpi = 96;
+            const wPx = Math.round(widthCm * dpi / 2.54);
+            const hPx = Math.round(heightCm * dpi / 2.54);
+
+            try {
+                for (let i = 0; i < tickets.length; i++) {
+                    const t = tickets[i];
+
+                    const div = document.createElement('div');
+                    div.style.width = `${wPx}px`;
+                    div.style.height = `${hPx}px`;
+                    div.style.display = 'flex';
+                    div.style.flexDirection = 'column';
+                    div.style.justifyContent = 'center';
+                    div.style.alignItems = 'center';
+                    div.style.border = '1px solid rgba(0,0,0,0.08)';
+                    div.style.borderRadius = '4px';
+                    div.style.background = '#fff';
+                    div.style.padding = '8px';
+                    div.style.boxSizing = 'border-box';
+                    div.style.fontFamily = 'Arial, Helvetica, sans-serif';
+                    div.style.color = '#111';
+
+                    // header: logo (opzionale) e sempre il titolo spettacolo
+                    const header = document.createElement('div');
+                    header.style.width = '100%';
+                    header.style.textAlign = 'center';
+                    header.style.marginBottom = '6px';
+
+                    if (logoDataUrl) {
+                        const img = document.createElement('img');
+                        img.src = logoDataUrl;
+                        img.style.maxHeight = `${Math.round(hPx * 0.20)}px`;
+                        img.style.maxWidth = '100%';
+                        img.style.objectFit = 'contain';
+                        header.appendChild(img);
+                    }
+
+                    // titolo spettacolo (sempre visibile)
+                    const titleEl = document.createElement('div');
+                    titleEl.textContent = event.title || 'Evento';
+                    titleEl.style.fontSize = `${Math.max(12, Math.round(hPx*0.12))}px`;
+                    titleEl.style.fontWeight = '800';
+                    titleEl.style.textAlign = 'center';
+                    titleEl.style.marginTop = '4px';
+                    header.appendChild(titleEl);
+
+                    div.appendChild(header);
+
+                    // main info
+                    const info = document.createElement('div');
+                    info.style.textAlign = 'center';
+                    info.style.width = '100%';
+
+                    const nameLine = document.createElement('div');
+                    nameLine.style.fontSize = `${Math.max(10, Math.round(hPx*0.12))}px`;
+                    nameLine.style.fontWeight = '600';
+                    nameLine.style.marginBottom = '4px';
+                    nameLine.textContent = printName ? `${t.booking.nome} ${t.booking.cognome}` : '';
+                    info.appendChild(nameLine);
+
+                    const eventLine = document.createElement('div');
+                    eventLine.style.fontSize = `${Math.max(9, Math.round(hPx*0.10))}px`;
+                    eventLine.textContent = `${formatDate(event.date)} ${event.time || ''} • ${event.location || ''}`;
+                    info.appendChild(eventLine);
+
+                    const seatLine = document.createElement('div');
+                    seatLine.style.fontSize = `${Math.max(12, Math.round(hPx*0.14))}px`;
+                    seatLine.style.fontWeight = '700';
+                    seatLine.style.marginTop = '8px';
+                    seatLine.textContent = `${t.area.toUpperCase()} ${t.row}${t.seat.id}`;
+                    info.appendChild(seatLine);
+
+                    const priceLine = document.createElement('div');
+                    priceLine.style.fontSize = `${Math.max(9, Math.round(hPx*0.10))}px`;
+                    priceLine.style.marginTop = '6px';
+                    priceLine.textContent = `€${getSeatPrice(event, t.area, t.row).toFixed(2)} • ${t.seat.state.toUpperCase()}`;
+                    info.appendChild(priceLine);
+
+                    div.appendChild(info);
+                    off.appendChild(div);
+
+                    // render canvas
+                    const canvas = await html2canvas(div, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                    const ctx = canvas.getContext('2d');
+
+                    if (!ticketColor) {
+                        // convert to grayscale
+                        try {
+                            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                            const data = imgData.data;
+                            for (let k = 0; k < data.length; k += 4) {
+                                const r = data[k], g = data[k+1], b = data[k+2];
+                                const v = 0.299*r + 0.587*g + 0.114*b;
+                                data[k] = data[k+1] = data[k+2] = v;
+                            }
+                            ctx.putImageData(imgData, 0, 0);
+                        } catch (err) {
+                            console.warn('Conversione B/N fallita:', err);
+                        }
+                    }
+
+                    const imgData = canvas.toDataURL('image/png');
+
+                    // crea pdf singolo per questo biglietto
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF({ unit: 'mm', format: [widthCm, heightCm], orientation: widthCm > heightCm ? 'landscape' : 'portrait' });
+                    pdf.addImage(imgData, 'PNG', 0, 0, widthCm, heightCm);
+
+                    // nome file descrittivo
+                    const safeTitle = (event.title || 'evento').replace(/[^\w\-]+/g, '_').slice(0,40);
+                    const person = t.booking && (t.booking.cognome || t.booking.nome) ? `${(t.booking.cognome||'').replace(/[^\w\-]+/g,'_')}_${(t.booking.nome||'').replace(/[^\w\-]+/g,'_')}` : 'anonimo';
+                    const seatId = `${t.area}${t.row}${t.seat.id}`;
+                    const fileName = `${safeTitle}_biglietto_${person}_${seatId}.pdf`;
+
+                    pdf.save(fileName);
+
+                    // cleanup node for this ticket
+                    off.removeChild(div);
+                }
+
+                alert(`Generati ${tickets.length} biglietti (download singoli).`);
+            } catch (err) {
+                console.error('Errore generazione biglietti:', err);
+                alert('Si è verificato un errore durante la generazione dei biglietti.');
+            } finally {
+                if (off.parentNode) document.body.removeChild(off);
+                document.getElementById('ticketModal').classList.remove('active');
+            }
+        }
+
+
+        // small helper to get all bookings (used by other utilities if needed)
+        function getAllBookings(event) {
+            const arr = [];
+            if (!event) return arr;
+            for (const area in event.maps) {
+                for (const row in event.maps[area]) {
+                    event.maps[area][row].forEach((s, idx) => {
+                        if (s && s.booking) {
+                            arr.push({
+                                area,
+                                row,
+                                index: idx,
+                                seat: s,
+                                booking: s.booking
+                            });
+                        }
+                    });
+                }
+            }
+            return arr;
+        }
+
+        // small UX: save username immediately on blur/enter
+        document.getElementById('userNameInput').addEventListener('blur', (e) => {
+            userName = e.target.value.trim() || userName;
+            localStorage.setItem('marcusUserName', userName);
+        });
+
+        // ensure the page renders correctly after import or first load
+        window.addEventListener('load', () => {
+            renderEventList();
+            renderCurrent();
+        });
+
+    </script>
+</body>
+</html>
